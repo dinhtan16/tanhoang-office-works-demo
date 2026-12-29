@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cùng sửa · TanHoang Office Works</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193452;background:#edf2f7}header,nav,h2{display:flex;align-items:center;gap:10px}
+header{background:white;justify-content:space-between;flex-wrap:wrap;padding:14px 2vw}a{color:#12664f}h1{font-size:18px;margin:0}button{padding:8px 12px;border:1px solid #ccd7e2;background:white;color:inherit;font:inherit;cursor:pointer;border-radius:7px}button[aria-pressed=true]{background:#183654;color:white}
+p{margin:14px 2vw;line-height:1.6}main{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;padding:0 1vw}
+article{background:white;overflow:hidden;border-radius:10px;border:1px solid #d5dfe8}h2{font-size:15px;padding:10px 14px;margin:0;color:var(--color);border-top:4px solid}h2:before{content:'';border-radius:50%;background:currentColor;width:9px;height:9px}
+.editor{height:calc(100dvh - 205px);min-height:340px;overflow:hidden}
+@media(max-width:1050px){main{grid-template-columns:1fr}.editor{height:360px;min-height:0}}
+</style>
+<header><a href="./">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><nav><button data-n="2">2 người</button><button data-n="3">3 người</button><button id="reset">Đặt lại</button></nav></header>
+<p>Thử đổi số lượng ở ô <b>C3</b> từ 3 thành 4 rồi nhấn <b>Enter</b>. Tổng ở ô <b>E7</b> sẽ tăng từ 600.000 lên 645.000 đồng trong tất cả các khung.</p>
+<main></main>
+<p>Các phiên mô phỏng chạy trong cùng trình duyệt. Dữ liệu chỉ tồn tại trong trang này và sẽ mất khi tải lại.</p>
+
+<script type="module">
+import {CollabHub,MemoryTransport} from './collab.js'
+const users=[['Tấn','#116b56'],['Minh','#2459b9'],['Linh','#9f3b74']]
+const main=document.querySelector('main'),sessions=[]
+const hub=new CollabHub()
+function count(n){
+  while(sessions.length>n){sessions.pop().viewer?.destroy();main.lastElementChild.remove()}
+  main.style.setProperty('--n',n)
+  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===n))
+  while(sessions.length<n){
+    const [name,color]=users[sessions.length]
+    const card=document.createElement('article')
+    card.style.setProperty('--color',color)
+    card.innerHTML='<h2>'+name+'</h2><iframe title="Bảng của '+name+'" style="width:100%;border:0;display:block" class="editor"></iframe>'
+    main.append(card)
+    const el=card.lastElementChild
+    const session={}
+    sessions.push(session)
+    el.onload=()=>{
+      if(!el.isConnected)return
+      const win=el.contentWindow
+      session.viewer=win.OfficeEngine.mount(win.document.getElementById('app'),{
+        src:new URL('Don-hang-mau.xlsx',location.href).href,editable:true,toolbar:false,fileMenu:false,
+        collab:{room:'orders',transport:new MemoryTransport(hub),user:{name,color}}
+      })
+    }
+    el.src='./sheet.html'
+
+  }
+  fit()
+}
+function fit(){for(const el of main.children){const f=el.lastElementChild,scale=Math.min(1,el.clientWidth/790);f.style.width=100/scale+"%";f.style.height=Math.max(400,Math.min(720,(innerHeight-212)/scale))+"px";f.style.transformOrigin="top left";f.style.transform="scale("+scale+")";el.style.height=(f.offsetHeight*scale+46)+"px"}}
+addEventListener('resize',fit)
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>count(Number(b.dataset.n)))
+document.querySelector('#reset').onclick=()=>{if(confirm('Xóa các thay đổi và mở lại bảng mẫu?'))location.reload()}
+count(3)
+</script>
+</html>
