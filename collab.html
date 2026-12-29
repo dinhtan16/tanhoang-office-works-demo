@@ -4,53 +4,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cùng sửa · TanHoang Office Works</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193452;background:#edf2f7}header,nav,h2{display:flex;align-items:center;gap:10px}
-header{background:white;justify-content:space-between;flex-wrap:wrap;padding:14px 2vw}a{color:#12664f}h1{font-size:18px;margin:0}button{padding:8px 12px;border:1px solid #ccd7e2;background:white;color:inherit;font:inherit;cursor:pointer;border-radius:7px}button[aria-pressed=true]{background:#183654;color:white}
-p{margin:14px 2vw;line-height:1.6}main{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;padding:0 1vw}
-article{background:white;overflow:hidden;border-radius:10px;border:1px solid #d5dfe8}h2{font-size:15px;padding:10px 14px;margin:0;color:var(--color);border-top:4px solid}h2:before{content:'';border-radius:50%;background:currentColor;width:9px;height:9px}
-.editor{height:calc(100dvh - 205px);min-height:340px;overflow:hidden}
-@media(max-width:1050px){main{grid-template-columns:1fr}.editor{height:360px;min-height:0}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193452;background:#eff4f9;display:flex;flex-direction:column;height:100dvh}
+header,nav,aside{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,aside{justify-content:space-between;padding:10px 2vw}header{background:white}a{color:#12664f;font-weight:700;text-decoration:none}h1{font-size:17px;margin:0}button{padding:8px 12px;border:1px solid #ccd7e2;background:white;color:inherit;font:inherit;cursor:pointer;border-radius:7px}button[aria-pressed=true]{background:#183654;color:white}
+main{flex:1;min-height:0}aside{font-size:13px}b{color:#116b56}#minh{color:#2459b9}#linh{color:#9f3b74}
 </style>
-<header><a href="./">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><nav><button data-n="2">2 người</button><button data-n="3">3 người</button><button id="reset">Đặt lại</button></nav></header>
-<p>Thử đổi số lượng ở ô <b>C3</b> từ 3 thành 4 rồi nhấn <b>Enter</b>. Tổng ở ô <b>E7</b> sẽ tăng từ 600.000 lên 645.000 đồng trong tất cả các khung.</p>
+<header><a href="./">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><nav><button data-n="2">2 người</button><button data-n="3" aria-pressed="true">3 người</button><button id="pause">Tạm dừng</button><button id="reset">Đặt lại</button></nav></header>
+<aside><div><b>Bạn</b> · Mô phỏng <b id="minh">Minh</b><span id="extra"> và <b id="linh">Linh</b></span> trên cùng một bảng</div><span id="status" role="status">Đang mở tệp mẫu…</span></aside>
 <main></main>
-<p>Các phiên mô phỏng chạy trong cùng trình duyệt. Dữ liệu chỉ tồn tại trong trang này và sẽ mất khi tải lại.</p>
-
+<script src="office-engine.embed.js"></script>
 <script type="module">
-import {CollabHub,MemoryTransport} from './collab.js'
-const users=[['Tấn','#116b56'],['Minh','#2459b9'],['Linh','#9f3b74']]
-const main=document.querySelector('main'),sessions=[]
-const hub=new CollabHub()
-function count(n){
-  while(sessions.length>n){sessions.pop().viewer?.destroy();main.lastElementChild.remove()}
-  main.style.setProperty('--n',n)
-  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===n))
-  while(sessions.length<n){
-    const [name,color]=users[sessions.length]
-    const card=document.createElement('article')
-    card.style.setProperty('--color',color)
-    card.innerHTML='<h2>'+name+'</h2><iframe title="Bảng của '+name+'" style="width:100%;border:0;display:block" class="editor"></iframe>'
-    main.append(card)
-    const el=card.lastElementChild
-    const session={}
-    sessions.push(session)
-    el.onload=()=>{
-      if(!el.isConnected)return
-      const win=el.contentWindow
-      session.viewer=win.OfficeEngine.mount(win.document.getElementById('app'),{
-        src:new URL('Don-hang-mau.xlsx',location.href).href,editable:true,toolbar:false,fileMenu:false,
-        collab:{room:'orders',transport:new MemoryTransport(hub),user:{name,color}}
-      })
-    }
-    el.src='./sheet.html'
-
-  }
-  fit()
+import {CollabHub,MemoryTransport,OPS_REV} from './collab.js'
+const status=document.querySelector('#status'),pause=document.querySelector('#pause')
+let sheet,seq=0,paused=false,count=3,step=0,started=false
+const hub=new CollabHub({onBatch:(_,batch)=>{
+  seq=batch.seq
+  if(batch.user==='Bạn') started=true
+}})
+const members=[
+  {name:'Minh',color:'#2459b9',row:3,value:'6'},
+  {name:'Linh',color:'#9f3b74',row:5,value:'2'}
+]
+function select(person,c){
+  const r=person.row
+  person.conn.receive({t:'presence',data:{k:'xlsx',sheet,range:{r0:r,r1:r,c0:c,c1:c},ar:r,ac:c}})
 }
-function fit(){for(const el of main.children){const f=el.lastElementChild,scale=Math.min(1,el.clientWidth/790);f.style.width=100/scale+"%";f.style.height=Math.max(400,Math.min(720,(innerHeight-212)/scale))+"px";f.style.transformOrigin="top left";f.style.transform="scale("+scale+")";el.style.height=(f.offsetHeight*scale+46)+"px"}}
-addEventListener('resize',fit)
-document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>count(Number(b.dataset.n)))
-document.querySelector('#reset').onclick=()=>{if(confirm('Xóa các thay đổi và mở lại bảng mẫu?'))location.reload()}
-count(3)
+function sync(){
+  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===count))
+  document.querySelector('#extra').hidden=count===2
+  if(!sheet)return
+  members.forEach((p,i)=>{
+    if(i>=count-1){p.conn?.close();p.conn=null;return}
+    if(p.conn)return
+    p.conn=hub.connect(msg=>{if(msg.t==='error')status.textContent=msg.message})
+    p.conn.receive({t:'hello',room:'orders',user:{name:p.name,color:p.color},rev:OPS_REV})
+    select(p,2)
+  })
+}
+function tick(){
+  if(paused||!sheet||document.hidden)return
+  const p=members[step%(count-1)]
+  if(step<2&&!started&&!p.done){
+    select(p,2)
+    const id=crypto.randomUUID()
+    p.conn.receive({t:'ops',id,base:seq,ops:[{t:'set',id,sheet,cells:[{r:p.row,c:2,input:p.value}]}]})
+    p.done=true
+    status.textContent=p.name+' vừa đổi C'+(p.row+1)+' thành '+p.value
+  }else{
+    const c=[1,3,4,2][Math.floor(step/(count-1))%4]
+    select(p,c)
+    status.textContent=p.name+' đang xem '+String.fromCharCode(65+c)+(p.row+1)
+  }
+  step++
+}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.n);sync();status.textContent='Đang mô phỏng '+count+' người'})
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Tiếp tục':'Tạm dừng';status.textContent=paused?'Đã tạm dừng mô phỏng':'Đang mô phỏng '+count+' người'}
+document.querySelector('#reset').onclick=()=>{if(confirm('Bỏ các thay đổi và chạy lại mô phỏng?'))location.reload()}
+OfficeEngine.mount(document.querySelector('main'),{
+  src:new URL('Don-hang-mau.xlsx',location.href).href,editable:true,fileMenu:false,
+  collab:{room:'orders',transport:new MemoryTransport(hub),user:{name:'Bạn',color:'#116b56'}},
+  onLoad(client){
+    sheet=client.info.xlsx.sheets[0].path
+    sync()
+    status.textContent='Hãy thử sửa ô C3 hoặc xem đồng đội cập nhật số lượng.'
+    setInterval(tick,3500)
+  }
+})
 </script>
 </html>
