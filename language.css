@@ -3,3 +3,7 @@
 #language button:hover{background:#e0e9f2}
 #language button[aria-pressed=true]{background:#116b56;color:white}
 #language button:focus-visible{outline:2px solid #2459b9;outline-offset:1px}
+.office-settings{margin:auto;padding:0;border:0;border-radius:12px;max-height:calc(100dvh - 32px);box-shadow:0 12px 40px #0003}
+.office-settings::backdrop{background:#0004}
+.office-settings .de-root{height:auto;width:auto;min-height:0}
+.office-settings button{display:inline-block}

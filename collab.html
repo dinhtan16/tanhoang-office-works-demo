@@ -3,20 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cùng sửa · TanHoang Office Works</title>
-<link rel="stylesheet" href="language.css">
+<link rel="stylesheet" href="language.css?v=settings">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193452;background:#eff4f9;display:flex;flex-direction:column;height:100dvh}
 header,nav,aside{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,aside{justify-content:space-between;padding:10px 2vw}header{background:white}a{color:#12664f;font-weight:700;text-decoration:none}h1{font-size:17px;margin:0}button{padding:8px 12px;border:1px solid #ccd7e2;background:white;color:inherit;font:inherit;cursor:pointer;border-radius:7px}button[aria-pressed=true]{background:#183654;color:white}
 main{flex:1;min-height:0}aside{font-size:13px}b{color:#116b56}#minh{color:#2459b9}#linh{color:#9f3b74}
 </style>
-<header><a href="./?v=vi1">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><div id="language"></div><nav><button data-n="2">2 người</button><button data-n="3" aria-pressed="true">3 người</button><button id="pause">Tạm dừng</button><button id="reset">Đặt lại</button></nav></header>
+<header><a href="./?v=settings">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><div id="language"></div><nav><button data-n="2">2 người</button><button data-n="3" aria-pressed="true">3 người</button><button id="pause">Tạm dừng</button><button id="preferences">Cài đặt</button><button id="reset">Đặt lại</button></nav></header>
 <aside><div><b>Bạn</b> · Mô phỏng <b id="minh">Minh</b><span id="extra"> và <b id="linh">Linh</b></span> trên cùng một bảng</div><span id="status" role="status">Đang mở tệp mẫu…</span></aside>
 <main></main>
 <script src="office-engine.embed.js"></script>
 <script type="module">
-import {languagePicker} from './vi.js'
-let english=false,strings
+import {officeSettings} from './settings.js'
+let english=false
 const t=(vi,en)=>english?en:vi
 const q=selector=>document.querySelector(selector)
 import {CollabHub,MemoryTransport,OPS_REV} from './collab.js'
@@ -70,9 +70,8 @@ function controls(){
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.n);sync();controls()})
 pause.onclick=()=>{paused=!paused;controls()}
 q('#reset').onclick=()=>{if(confirm(t('Bỏ các thay đổi và chạy lại mô phỏng?','Discard changes and restart the simulation?')))location.reload()}
-languagePicker(q('#language'),(lang,table)=>{
+const preferences=officeSettings(()=>viewer,lang=>{
   english=lang==='en'
-  strings=table
   document.documentElement.lang=lang
   document.title=t('Cùng sửa','Collaborate')+' · TanHoang Office Works'
   q('h1').textContent=t('Cùng sửa bảng đơn hàng','Edit orders together')
@@ -81,9 +80,8 @@ languagePicker(q('#language'),(lang,table)=>{
   q('aside div').innerHTML=t('<b>Bạn</b> · Mô phỏng <b id="minh">Minh</b><span id="extra"> và <b id="linh">Linh</b></span> trên cùng một bảng','<b>You</b> · Simulating <b id="minh">Minh</b><span id="extra"> and <b id="linh">Linh</b></span> on one sheet')
   q('#extra').hidden=count===2
   controls()
-  viewer?.update({strings})
 })
-viewer=OfficeEngine.mount(document.querySelector('main'),{strings,
+viewer=OfficeEngine.mount(document.querySelector('main'),{...preferences(),
   src:new URL('Don-hang-mau.xlsx',location.href).href,editable:true,fileMenu:false,
   collab:{room:'orders',transport:new MemoryTransport(hub),user:{name:'Bạn',color:'#116b56'}},
   onLoad(client){
