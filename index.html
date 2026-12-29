@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TanHoang Office Works · Dùng thử</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#162842;font:14px system-ui;display:flex;flex-direction:column;height:100dvh}
+header,nav,button,footer{display:flex;align-items:center;gap:8px}header,footer{justify-content:space-between;padding:12px 2vw;flex-wrap:wrap}
+header{background:white;border-bottom:1px solid #d6deea}strong{font-size:17px;letter-spacing:-.5px}strong span{color:#187461}
+button{font:inherit;font-weight:600;border:1px solid transparent;background:transparent;color:inherit;padding:9px 14px;border-radius:8px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#eef3f9;border-color:#ccd6e4}button i{background:var(--c);color:white;font:700 12px system-ui;padding:3px;width:22px;border-radius:4px}
+#pick{background:#17365a;color:white}#pick:hover{background:#265286}main{flex:1;min-height:0;overflow:hidden}
+footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav{order:3;width:100%;justify-content:center}button{padding:7px}footer{padding:6px}}
+</style>
+<header>
+<strong>TanHoang <span>Office Works</span></strong>
+<nav aria-label="Tệp mẫu">
+<button data-file="sample.docx"><i style="--c:#2864be">W</i>Word</button>
+<button data-file="Don-hang-mau.xlsx"><i style="--c:#107550">X</i>Excel</button>
+<button data-file="sample.pptx"><i style="--c:#bd492b">P</i>PowerPoint</button>
+</nav>
+<button id="pick">Mở tệp của bạn</button>
+<input type="file" id="local" hidden accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt">
+</header>
+<main id="viewer">Đang mở bảng tính mẫu…</main>
+<footer><span>Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.</span><a href="LICENSE">Giấy phép</a></footer>
+<script src="office-engine.embed.js"></script>
+<script>
+const host=document.querySelector('main'),buttons=document.querySelectorAll('[data-file]'),local=document.querySelector('#local')
+let dirty=false,viewer
+function show(src){
+  if(dirty&&!confirm('Bỏ thay đổi chưa lưu để mở tệp khác?'))return
+  viewer?.destroy()
+  dirty=false
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===src)))
+  viewer=OfficeEngine.mount(host,{src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
+}
+buttons.forEach(b=>b.onclick=()=>show(b.dataset.file))
+document.querySelector('#pick').onclick=()=>local.click()
+local.onchange=()=>{if(local.files[0])show(local.files[0]);local.value=''}
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+show('Don-hang-mau.xlsx')
+</script>
+</html>
