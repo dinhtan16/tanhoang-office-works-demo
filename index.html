@@ -43,9 +43,8 @@ footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav
 </details>
 <div id="workspace"><div id="outline"></div><main id="viewer">Đang mở bảng tính mẫu…</main></div>
 <footer><span>Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.</span><a href="LICENSE">Giấy phép</a></footer>
-<script src="office-engine.embed.js"></script>
+<script src="office-engine.embed.js?v=drag1"></script>
 <script type="module">
-import {wordRulers} from './ruler.js'
 import {officeSettings} from './settings.js?v=ruler1'
 import {mountHeadings} from './headings/index.js'
 let english=false
@@ -69,7 +68,7 @@ for(const file of samples){
 q('#local').accept=[...new Set(samples.map(file=>file.slice(file.lastIndexOf('.'))))].join(',')
 const pdfjs={module:new URL('pdfjs/pdf.min.mjs',location.href).href,assets:new URL('pdfjs/',location.href).href}
 const host=document.querySelector('main'),buttons=document.querySelectorAll('[data-file]'),local=document.querySelector('#local')
-let dirty=false,viewer,panel,rulers
+let dirty=false,viewer,panel,stopHint
 const preferences=officeSettings(()=>viewer,lang=>{
   english=lang==='en'
   document.documentElement.lang=lang
@@ -80,25 +79,33 @@ const preferences=officeSettings(()=>viewer,lang=>{
   q('nav').setAttribute('aria-label',t('Tệp mẫu','Sample files'))
   q('header a').textContent=t('Cùng sửa ↗','Collaborate ↗')
   q('#pick').textContent=t('Mở tệp của bạn','Open your file')
-  q('footer span').textContent=t('Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.','Files stay in your browser. Select Save to download your changes.')
   q('footer a').textContent=t('Giấy phép','License')
   q('main').setAttribute('aria-label',t('Trình soạn thảo','Editor'))
   if(!viewer)host.textContent=t('Đang mở bảng tính mẫu…','Opening sample spreadsheet…')
 }, options=>{
   panel?.update({language:document.documentElement.lang,theme:options.theme})
-  rulers?.update(options.rulers)
+  if(viewer)wordHint()
 })
+function wordHint(){
+  if(viewer?.controller.snapshot().kind==='docx' && preferences().rulers)
+    q('footer span').textContent=t('Kéo vạch lề để chỉnh trang. Bấm vào đoạn văn để hiện các dấu thụt dòng.','Drag margin markers to change page margins. Click a paragraph to reveal indent handles.')
+  else q('footer span').textContent=t('Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.','Files stay in your browser. Select Save to download your changes.')
+}
 function show(src){
   if(dirty&&!confirm(t('Bỏ thay đổi chưa lưu để mở tệp khác?','Discard unsaved changes and open another file?')))return
   if(compact.matches)q('#examples').open=false
-  rulers?.destroy()
+  stopHint?.()
   panel?.destroy()
   viewer?.destroy()
   dirty=false
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===src)))
   viewer=OfficeEngine.mount(host,{...preferences(),pdfjs,src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
-  rulers=wordRulers(host,viewer.controller)
-  rulers.update(preferences().rulers)
+  let kind
+  stopHint=viewer.controller.subscribe(()=>{
+    const next=viewer.controller.snapshot().kind
+    if(kind!==next){kind=next;wordHint()}
+  })
+  wordHint()
   panel=mountHeadings(q('#outline'),viewer.controller,{language:document.documentElement.lang,theme:preferences().theme})
 }
 buttons.forEach(b=>b.onclick=()=>show(b.dataset.file))
