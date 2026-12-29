@@ -1,6 +1,6 @@
 import { languagePicker } from "./vi.js";
 
-export function officeSettings(getViewer, translatePage) {
+export function officeSettings(getViewer, translatePage, onSettings) {
   const key = "tanhoang.office.preferences";
   const defaults = {
     theme: "auto",
@@ -69,6 +69,7 @@ export function officeSettings(getViewer, translatePage) {
       comments: state.comments ? undefined : false,
     };
     getViewer()?.update(options);
+    onSettings?.(options);
   }
   function save() {
     try {
