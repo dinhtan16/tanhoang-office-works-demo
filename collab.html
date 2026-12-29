@@ -3,17 +3,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cùng sửa · TanHoang Office Works</title>
+<link rel="stylesheet" href="language.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193452;background:#eff4f9;display:flex;flex-direction:column;height:100dvh}
 header,nav,aside{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,aside{justify-content:space-between;padding:10px 2vw}header{background:white}a{color:#12664f;font-weight:700;text-decoration:none}h1{font-size:17px;margin:0}button{padding:8px 12px;border:1px solid #ccd7e2;background:white;color:inherit;font:inherit;cursor:pointer;border-radius:7px}button[aria-pressed=true]{background:#183654;color:white}
 main{flex:1;min-height:0}aside{font-size:13px}b{color:#116b56}#minh{color:#2459b9}#linh{color:#9f3b74}
 </style>
-<header><a href="./">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><nav><button data-n="2">2 người</button><button data-n="3" aria-pressed="true">3 người</button><button id="pause">Tạm dừng</button><button id="reset">Đặt lại</button></nav></header>
+<header><a href="./?v=vi1">← Office Works</a><h1>Cùng sửa bảng đơn hàng</h1><div id="language"></div><nav><button data-n="2">2 người</button><button data-n="3" aria-pressed="true">3 người</button><button id="pause">Tạm dừng</button><button id="reset">Đặt lại</button></nav></header>
 <aside><div><b>Bạn</b> · Mô phỏng <b id="minh">Minh</b><span id="extra"> và <b id="linh">Linh</b></span> trên cùng một bảng</div><span id="status" role="status">Đang mở tệp mẫu…</span></aside>
 <main></main>
 <script src="office-engine.embed.js"></script>
 <script type="module">
+import {languagePicker} from './vi.js'
+let english=false,strings
+const t=(vi,en)=>english?en:vi
+const q=selector=>document.querySelector(selector)
 import {CollabHub,MemoryTransport,OPS_REV} from './collab.js'
 const status=document.querySelector('#status'),pause=document.querySelector('#pause')
 let sheet,seq=0,paused=false,count=3,step=0,started=false
@@ -49,24 +54,42 @@ function tick(){
     const id=crypto.randomUUID()
     p.conn.receive({t:'ops',id,base:seq,ops:[{t:'set',id,sheet,cells:[{r:p.row,c:2,input:p.value}]}]})
     p.done=true
-    status.textContent=p.name+' vừa đổi C'+(p.row+1)+' thành '+p.value
+    status.textContent=p.name+t(' vừa đổi C',' changed C')+(p.row+1)+t(' thành ',' to ')+p.value
   }else{
     const c=[1,3,4,2][Math.floor(step/(count-1))%4]
     select(p,c)
-    status.textContent=p.name+' đang xem '+String.fromCharCode(65+c)+(p.row+1)
+    status.textContent=p.name+t(' đang xem ',' is viewing ')+String.fromCharCode(65+c)+(p.row+1)
   }
   step++
 }
-document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.n);sync();status.textContent='Đang mô phỏng '+count+' người'})
-pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Tiếp tục':'Tạm dừng';status.textContent=paused?'Đã tạm dừng mô phỏng':'Đang mô phỏng '+count+' người'}
-document.querySelector('#reset').onclick=()=>{if(confirm('Bỏ các thay đổi và chạy lại mô phỏng?'))location.reload()}
-OfficeEngine.mount(document.querySelector('main'),{
+let viewer
+function controls(){
+  pause.textContent=paused?t('Tiếp tục','Resume'):t('Tạm dừng','Pause')
+  status.textContent=paused?t('Đã tạm dừng mô phỏng','Simulation paused'):t('Đang mô phỏng '+count+' người','Simulating '+count+' people')
+}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=Number(b.dataset.n);sync();controls()})
+pause.onclick=()=>{paused=!paused;controls()}
+q('#reset').onclick=()=>{if(confirm(t('Bỏ các thay đổi và chạy lại mô phỏng?','Discard changes and restart the simulation?')))location.reload()}
+languagePicker(q('#language'),(lang,table)=>{
+  english=lang==='en'
+  strings=table
+  document.documentElement.lang=lang
+  document.title=t('Cùng sửa','Collaborate')+' · TanHoang Office Works'
+  q('h1').textContent=t('Cùng sửa bảng đơn hàng','Edit orders together')
+  document.querySelectorAll('[data-n]').forEach(b=>b.textContent=b.dataset.n+t(' người',' people'))
+  q('#reset').textContent=t('Đặt lại','Reset')
+  q('aside div').innerHTML=t('<b>Bạn</b> · Mô phỏng <b id="minh">Minh</b><span id="extra"> và <b id="linh">Linh</b></span> trên cùng một bảng','<b>You</b> · Simulating <b id="minh">Minh</b><span id="extra"> and <b id="linh">Linh</b></span> on one sheet')
+  q('#extra').hidden=count===2
+  controls()
+  viewer?.update({strings})
+})
+viewer=OfficeEngine.mount(document.querySelector('main'),{strings,
   src:new URL('Don-hang-mau.xlsx',location.href).href,editable:true,fileMenu:false,
   collab:{room:'orders',transport:new MemoryTransport(hub),user:{name:'Bạn',color:'#116b56'}},
   onLoad(client){
     sheet=client.info.xlsx.sheets[0].path
     sync()
-    status.textContent='Hãy thử sửa ô C3 hoặc xem đồng đội cập nhật số lượng.'
+    status.textContent=t('Hãy thử sửa ô C3 hoặc xem đồng đội cập nhật số lượng.','Edit C3 or watch teammates update quantities.')
     setInterval(tick,3500)
   }
 })

@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>TanHoang Office Works · Dùng thử</title>
+<link rel="stylesheet" href="language.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#162842;font:14px system-ui;display:flex;flex-direction:column;height:100dvh}
 header,nav,button,footer{display:flex;align-items:center;gap:8px}header,footer{justify-content:space-between;padding:12px 2vw;flex-wrap:wrap}
@@ -20,22 +21,41 @@ footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav
 <button data-file="Don-hang-mau.xlsx"><i style="--c:#107550">X</i>Excel</button>
 <button data-file="sample.pptx"><i style="--c:#bd492b">P</i>PowerPoint</button>
 </nav>
-<a href="./collab.html?v=ed634cb" target="_blank" rel="noopener" style="font-weight:650;color:#10654f;background:#e6f6ee;border:1px solid #96cebb;padding:9px 13px;border-radius:8px;text-decoration:none">Cùng sửa ↗</a>
+<a href="./collab.html?v=vi1" target="_blank" rel="noopener" style="font-weight:650;color:#10654f;background:#e6f6ee;border:1px solid #96cebb;padding:9px 13px;border-radius:8px;text-decoration:none">Cùng sửa ↗</a>
+<div id="language"></div>
 <button id="pick">Mở tệp của bạn</button>
 <input type="file" id="local" hidden accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt">
 </header>
 <main id="viewer">Đang mở bảng tính mẫu…</main>
 <footer><span>Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.</span><a href="LICENSE">Giấy phép</a></footer>
 <script src="office-engine.embed.js"></script>
-<script>
+<script type="module">
+import {languagePicker} from './vi.js'
+let english=false,strings
+const t=(vi,en)=>english?en:vi
+const q=selector=>document.querySelector(selector)
 const host=document.querySelector('main'),buttons=document.querySelectorAll('[data-file]'),local=document.querySelector('#local')
 let dirty=false,viewer
+languagePicker(q('#language'),(lang,table)=>{
+  english=lang==='en'
+  strings=table
+  document.documentElement.lang=lang
+  document.title='TanHoang Office Works · '+t('Dùng thử','Live demo')
+  q('nav').setAttribute('aria-label',t('Tệp mẫu','Sample files'))
+  q('header a').textContent=t('Cùng sửa ↗','Collaborate ↗')
+  q('#pick').textContent=t('Mở tệp của bạn','Open your file')
+  q('footer span').textContent=t('Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.','Files stay in your browser. Select Save to download your changes.')
+  q('footer a').textContent=t('Giấy phép','License')
+  q('main').setAttribute('aria-label',t('Trình soạn thảo','Editor'))
+  if(!viewer)host.textContent=t('Đang mở bảng tính mẫu…','Opening sample spreadsheet…')
+  viewer?.update({strings})
+})
 function show(src){
-  if(dirty&&!confirm('Bỏ thay đổi chưa lưu để mở tệp khác?'))return
+  if(dirty&&!confirm(t('Bỏ thay đổi chưa lưu để mở tệp khác?','Discard unsaved changes and open another file?')))return
   viewer?.destroy()
   dirty=false
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===src)))
-  viewer=OfficeEngine.mount(host,{src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
+  viewer=OfficeEngine.mount(host,{strings,src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
 }
 buttons.forEach(b=>b.onclick=()=>show(b.dataset.file))
 document.querySelector('#pick').onclick=()=>local.click()
