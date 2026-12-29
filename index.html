@@ -13,6 +13,14 @@ button{font:inherit;font-weight:600;border:1px solid transparent;background:tran
 button:hover,button[aria-pressed=true]{background:#eef3f9;border-color:#ccd6e4}button i{background:var(--c);color:white;font:700 12px system-ui;padding:3px;width:22px;border-radius:4px}
 #pick{background:#17365a;color:white}#pick:hover{background:#265286}main{flex:1;min-height:0;overflow:hidden}
 footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav{order:3;width:100%;justify-content:center}button{padding:7px}footer{padding:6px}}
+#examples{background:white;border-bottom:1px solid #d6deea;padding:0 2vw;flex:none}
+#examples summary{cursor:pointer;padding:9px 0;font-size:13px;font-weight:650;color:#254665}
+#examples summary::marker{color:#187461}
+#files{display:flex;flex-wrap:wrap;gap:6px;max-height:26dvh;overflow:auto;padding:2px 2px 12px}
+#files button{font-size:13px;font-weight:500;padding:6px 10px;border:1px solid #d5dde6;border-radius:7px;white-space:nowrap}
+#files button:hover{border-color:#187461;background:#edf9f6}
+#files button[aria-pressed=true]{color:white;background:#126953;border-color:#126953}
+@media(max-width:780px){#files{max-height:30dvh}header{padding:7px 2vw}footer{display:none}nav{flex-wrap:wrap}}
 </style>
 <header>
 <strong>TanHoang <span>Office Works</span></strong>
@@ -24,8 +32,12 @@ footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav
 <a href="./collab.html?v=vi1" target="_blank" rel="noopener" style="font-weight:650;color:#10654f;background:#e6f6ee;border:1px solid #96cebb;padding:9px 13px;border-radius:8px;text-decoration:none">Cùng sửa ↗</a>
 <div id="language"></div>
 <button id="pick">Mở tệp của bạn</button>
-<input type="file" id="local" hidden accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt">
+<input type="file" id="local" hidden >
 </header>
+<details id="examples">
+  <summary></summary>
+  <div id="files"></div>
+</details>
 <main id="viewer">Đang mở bảng tính mẫu…</main>
 <footer><span>Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.</span><a href="LICENSE">Giấy phép</a></footer>
 <script src="office-engine.embed.js"></script>
@@ -34,6 +46,23 @@ import {languagePicker} from './vi.js'
 let english=false,strings
 const t=(vi,en)=>english?en:vi
 const q=selector=>document.querySelector(selector)
+const samples=[
+  'sample.docx','sample.xlsx','sample.pptx','sample.pages','sample.key','sample.numbers',
+  'sample.vsdx','sample.eml','sample.msg','sample.doc','sample.xls','sample.ppt',
+  'sample.odt','sample.ods','sample.odp','sample.rtf','sample.pdf','sample.csv',
+  'sample.md','sample.html','sample.ts','flowchart.mmd','sequence.puml','graph.dot',
+  'picture.svg','picture.svgz','large-doc.docx','large-sheet.xlsx','large-deck.pptx'
+]
+const compact=matchMedia('(max-width:780px), (max-height:560px)')
+q('#examples').open=!compact.matches
+for(const file of samples){
+  const button=document.createElement('button')
+  button.dataset.file=['sample.docx','sample.pptx'].includes(file)?file:'samples/'+file
+  button.textContent=file
+  q('#files').append(button)
+}
+q('#local').accept=[...new Set(samples.map(file=>file.slice(file.lastIndexOf('.'))))].join(',')
+const pdfjs={module:new URL('pdfjs/pdf.min.mjs',location.href).href,assets:new URL('pdfjs/',location.href).href}
 const host=document.querySelector('main'),buttons=document.querySelectorAll('[data-file]'),local=document.querySelector('#local')
 let dirty=false,viewer
 languagePicker(q('#language'),(lang,table)=>{
@@ -41,6 +70,9 @@ languagePicker(q('#language'),(lang,table)=>{
   strings=table
   document.documentElement.lang=lang
   document.title='TanHoang Office Works · '+t('Dùng thử','Live demo')
+  q('#examples summary').textContent=t('Tệp mẫu','Sample files')+' ('+samples.length+')'
+  q('#files [data-file$="large-sheet.xlsx"]').textContent='large-sheet.xlsx '+t('(300.000 hàng)','(300k rows)')
+  q('#files [data-file$="large-deck.pptx"]').textContent='large-deck.pptx '+t('(305 trang chiếu)','(305 slides)')
   q('nav').setAttribute('aria-label',t('Tệp mẫu','Sample files'))
   q('header a').textContent=t('Cùng sửa ↗','Collaborate ↗')
   q('#pick').textContent=t('Mở tệp của bạn','Open your file')
@@ -52,10 +84,11 @@ languagePicker(q('#language'),(lang,table)=>{
 })
 function show(src){
   if(dirty&&!confirm(t('Bỏ thay đổi chưa lưu để mở tệp khác?','Discard unsaved changes and open another file?')))return
+  if(compact.matches)q('#examples').open=false
   viewer?.destroy()
   dirty=false
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===src)))
-  viewer=OfficeEngine.mount(host,{strings,src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
+  viewer=OfficeEngine.mount(host,{strings,pdfjs,src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
 }
 buttons.forEach(b=>b.onclick=()=>show(b.dataset.file))
 document.querySelector('#pick').onclick=()=>local.click()
