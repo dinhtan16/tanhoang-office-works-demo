@@ -6,6 +6,7 @@ export function officeSettings(getViewer, translatePage, onSettings) {
     theme: "auto",
     comments: true,
     thumbnails: true,
+    rulers: true,
     captureSelectAll: true,
   };
   let state = { ...defaults };
@@ -13,7 +14,12 @@ export function officeSettings(getViewer, translatePage, onSettings) {
     const saved = JSON.parse(localStorage.getItem(key));
     if (["light", "dark", "auto"].includes(saved?.theme))
       state.theme = saved.theme;
-    for (const name of ["comments", "thumbnails", "captureSelectAll"]) {
+    for (const name of [
+      "comments",
+      "thumbnails",
+      "captureSelectAll",
+      "rulers",
+    ]) {
       if (typeof saved?.[name] === "boolean") state[name] = saved[name];
     }
   } catch {}
@@ -36,6 +42,7 @@ export function officeSettings(getViewer, translatePage, onSettings) {
         </label>
         <div class="de-details-sep"></div>
         <div class="de-ps-head" id="advanced"></div>
+        <label class="de-dv-opt" id="ruler-choice"><input type="checkbox" name="rulers"><span></span></label>
         <label class="de-dv-opt"><input type="checkbox" name="comments"><span></span></label>
         <label class="de-dv-opt"><input type="checkbox" name="thumbnails"><span></span></label>
         <label class="de-dv-opt"><input type="checkbox" name="captureSelectAll"><span></span></label>
@@ -56,7 +63,10 @@ export function officeSettings(getViewer, translatePage, onSettings) {
   scheme.addEventListener("change", syncColor);
   const open = () => dialog.showModal();
   const shortcut = document.querySelector("#preferences");
-  if (shortcut) shortcut.onclick = open;
+  if (shortcut) {
+    shortcut.onclick = open;
+    q("#ruler-choice").remove();
+  }
   let options;
   function apply() {
     syncColor();
@@ -103,6 +113,11 @@ export function officeSettings(getViewer, translatePage, onSettings) {
     q("[value=auto]").textContent = t("Theo hệ thống", "System");
     q("[value=light]").textContent = t("Sáng", "Light");
     q("[value=dark]").textContent = t("Tối", "Dark");
+    if (!shortcut)
+      q("[name=rulers]+span").textContent = t(
+        "Hiện thước Word (cm)",
+        "Show Word rulers (cm)",
+      );
     q("#advanced").textContent = t("Nâng cao", "Advanced");
     q("[name=comments]+span").textContent = t(
       "Hiện bình luận",

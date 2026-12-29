@@ -45,7 +45,8 @@ footer{font-size:12px;color:#43566f}a{color:inherit} @media(max-width:780px){nav
 <footer><span>Tệp được xử lý trên trình duyệt. Nhấn Lưu để tải bản chỉnh sửa về máy.</span><a href="LICENSE">Giấy phép</a></footer>
 <script src="office-engine.embed.js"></script>
 <script type="module">
-import {officeSettings} from './settings.js?v=0250'
+import {wordRulers} from './ruler.js'
+import {officeSettings} from './settings.js?v=ruler1'
 import {mountHeadings} from './headings/index.js'
 let english=false
 const t=(vi,en)=>english?en:vi
@@ -68,7 +69,7 @@ for(const file of samples){
 q('#local').accept=[...new Set(samples.map(file=>file.slice(file.lastIndexOf('.'))))].join(',')
 const pdfjs={module:new URL('pdfjs/pdf.min.mjs',location.href).href,assets:new URL('pdfjs/',location.href).href}
 const host=document.querySelector('main'),buttons=document.querySelectorAll('[data-file]'),local=document.querySelector('#local')
-let dirty=false,viewer,panel
+let dirty=false,viewer,panel,rulers
 const preferences=officeSettings(()=>viewer,lang=>{
   english=lang==='en'
   document.documentElement.lang=lang
@@ -83,15 +84,21 @@ const preferences=officeSettings(()=>viewer,lang=>{
   q('footer a').textContent=t('Giấy phép','License')
   q('main').setAttribute('aria-label',t('Trình soạn thảo','Editor'))
   if(!viewer)host.textContent=t('Đang mở bảng tính mẫu…','Opening sample spreadsheet…')
-}, options=>panel?.update({language:document.documentElement.lang,theme:options.theme}))
+}, options=>{
+  panel?.update({language:document.documentElement.lang,theme:options.theme})
+  rulers?.update(options.rulers)
+})
 function show(src){
   if(dirty&&!confirm(t('Bỏ thay đổi chưa lưu để mở tệp khác?','Discard unsaved changes and open another file?')))return
   if(compact.matches)q('#examples').open=false
+  rulers?.destroy()
   panel?.destroy()
   viewer?.destroy()
   dirty=false
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===src)))
   viewer=OfficeEngine.mount(host,{...preferences(),pdfjs,src:typeof src==='string'?new URL(src,location.href).href:src,editable:true,onDirtyChange:value=>dirty=value})
+  rulers=wordRulers(host,viewer.controller)
+  rulers.update(preferences().rulers)
   panel=mountHeadings(q('#outline'),viewer.controller,{language:document.documentElement.lang,theme:preferences().theme})
 }
 buttons.forEach(b=>b.onclick=()=>show(b.dataset.file))
